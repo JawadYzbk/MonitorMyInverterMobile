@@ -36,7 +36,7 @@ void main() {
   });
 
   group('generator time', () {
-    test('a marked segment counts toward the hour's generator seconds', () {
+    test('a marked segment counts as generator seconds in its hour', () {
       final segs = [
         GridSegment(base, base.add(const Duration(minutes: 20)), GridState.on, sourceGenerator),
         GridSegment(base.add(const Duration(minutes: 20)), base.add(const Duration(hours: 1)),
