@@ -123,6 +123,33 @@ class ShineApi {
     return j == null ? null : GridResponse.fromJson(Map<String, dynamic>.from(j));
   }
 
+  /// POST /api/grid/sources — mark a range as generator power.
+  Future<void> markGenerator(DateTime start, DateTime end, {String? note}) async {
+    await _send(() => _http.post(_uri('/api/grid/sources'),
+        headers: _headers(json: true),
+        body: jsonEncode({
+          'start': start.toUtc().toIso8601String(),
+          'end': end.toUtc().toIso8601String(),
+          'source': sourceGenerator,
+          'note': (note == null || note.isEmpty) ? null : note,
+        })));
+  }
+
+  /// POST /api/grid/sources/clear — the range counts as plain utility power again.
+  Future<void> clearGridSources(DateTime start, DateTime end) async {
+    await _send(() => _http.post(_uri('/api/grid/sources/clear'),
+        headers: _headers(json: true),
+        body: jsonEncode({
+          'start': start.toUtc().toIso8601String(),
+          'end': end.toUtc().toIso8601String(),
+        })));
+  }
+
+  /// DELETE /api/grid/sources/:id
+  Future<void> deleteGridSource(int id) async {
+    await _send(() => _http.delete(_uri('/api/grid/sources/$id'), headers: _headers()));
+  }
+
   /// null when the backend has no forecast endpoint yet (404).
   Future<GridForecast?> forecast() async {
     final offset = DateTime.now().timeZoneOffset.inMinutes;

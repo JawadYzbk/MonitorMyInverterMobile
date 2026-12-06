@@ -82,12 +82,13 @@ class WidgetSync {
         w['w_grid_since'] = _ms(grid.lastChange);
         final day = last24Hours(grid.segments, now);
         w['w_past24'] = day.map((b) {
-          final f = onFraction(b);
-          return f == null ? '-1' : '${(f * 100).round()}';
+          final covered = b.on + b.off;
+          return covered < 60 ? '-1' : '${(utilityOn(b) / covered * 100).round()}';
         }).join(',');
         w['w_past24_start'] = _ms(day.first.start);
         final week = last7Days(grid.segments, now);
-        w['w_today_on'] = formatHours(totalOnHours(week.last));
+        w['w_today_on'] =
+            formatHours(totalOnHours(week.last) - totalGeneratorHours(week.last));
         w['w_cuts24'] = '${countOutages(grid.segments, now.subtract(const Duration(hours: 24)))}';
       }
 

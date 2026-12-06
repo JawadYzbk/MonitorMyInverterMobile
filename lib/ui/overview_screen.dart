@@ -7,8 +7,15 @@ import '../state/app_state.dart';
 import 'charts/forecast_panel.dart';
 import 'charts/grid_charts.dart';
 import 'charts/power_chart.dart';
+import 'generator_sheet.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+/// "+ 1h 40m generator" under a grid figure, or nothing when none was marked.
+Widget? _generatorHint(double hours) => hours <= 0
+    ? null
+    : Text('+ ${formatHours(hours)} generator',
+        style: const TextStyle(fontSize: 11, color: generatorColor));
 
 /// Port of app/(dashboard)/dashboard/page.tsx.
 class OverviewScreen extends StatefulWidget {
@@ -189,11 +196,30 @@ class _OverviewScreenState extends State<OverviewScreen> {
             child: s.gridStatus == LoadStatus.ready
                 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     TwoColumn(children: [
-                      Fact(label: 'Today', value: formatHours(totalOnHours(week[6]))),
-                      Fact(label: 'Last 24 hours', value: formatHours(totalOnHours(day))),
+                      Fact(
+                        label: 'Today',
+                        value: formatHours(totalOnHours(week[6]) - totalGeneratorHours(week[6])),
+                        hint: _generatorHint(totalGeneratorHours(week[6])),
+                      ),
+                      Fact(
+                        label: 'Last 24 hours',
+                        value: formatHours(totalOnHours(day) - totalGeneratorHours(day)),
+                        hint: _generatorHint(totalGeneratorHours(day)),
+                      ),
                       Fact(label: 'Daily average (7 days)', value: formatHours(avgPerDay)),
                       Fact(label: 'Cuts in last 24 hours', value: '$outages24h'),
                     ]),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => showGeneratorSheet(context, s),
+                      icon: const Icon(Icons.bolt, size: 18),
+                      label: const Text('Mark generator time'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: generatorColor,
+                        side: const BorderSide(color: C.border),
+                        minimumSize: const Size.fromHeight(42),
+                      ),
+                    ),
                     const SizedBox(height: 20),
                     const SectionLabel('Last 24 hours · minutes of grid power per hour'),
                     GridDayChart(buckets: day, now: now),

@@ -3,6 +3,14 @@
 Each version here becomes a GitHub Release with the APK attached. To release:
 bump `version:` in `pubspec.yaml`, add a section below with the same number, push to `main`.
 
+## [1.3.0] - 2026-12-06
+
+### New: mark generator time
+
+- The inverter can only tell that it had AC input, not where the power came from, so a generator run used to look exactly like the grid coming back. **Grid power → Mark generator** now lists each stretch of grid-on time and marks a whole run as the generator in one tap — tap it again to take it back. There's a custom range too, for a run that was only partly the genset.
+- Generator time shows in yellow in both grid charts, and the "Today" and "Last 24 hours" figures now count utility power only, with the generator hours noted underneath.
+- The grid forecast ignores generator runs, so running the genset no longer teaches it that the grid was on at that hour.
+
 ## [1.2.0] - 2026-11-26
 
 ### New name and icon

@@ -9,10 +9,14 @@ const hourMs = 3600000;
 const defaultGridOnVoltage = 100.0;
 
 /// One local-time hour: seconds with grid on / off. The rest of the hour had no data.
+///
+/// `on` stays the total AC-input time; `generator` is the part of it the user marked
+/// as a genset run, so `on - generator` is real utility ("gov") power.
 class HourBucket {
   final DateTime start;
   double on = 0;
   double off = 0;
+  double generator = 0;
 
   HourBucket(this.start);
 }
@@ -33,6 +37,7 @@ List<HourBucket> bucketHours(List<GridSegment> segments, DateTime start, int hou
       final secs = (chunkEnd - s) / 1000;
       if (seg.state == GridState.on) {
         buckets[idx].on += secs;
+        if (seg.source == sourceGenerator) buckets[idx].generator += secs;
       } else {
         buckets[idx].off += secs;
       }
@@ -64,6 +69,18 @@ double? onFraction(HourBucket b) {
   final covered = b.on + b.off;
   return covered < 60 ? null : b.on / covered;
 }
+
+/// Share of the covered part of the hour that ran on a generator, or null if no data.
+double? generatorFraction(HourBucket b) {
+  final covered = b.on + b.off;
+  return covered < 60 ? null : b.generator / covered;
+}
+
+/// Seconds of the hour that were real utility power.
+double utilityOn(HourBucket b) => (b.on - b.generator).clamp(0, b.on).toDouble();
+
+double totalGeneratorHours(List<HourBucket> buckets) =>
+    buckets.fold<double>(0, (sum, b) => sum + b.generator) / 3600;
 
 bool hasData(List<HourBucket> buckets) => buckets.any((b) => onFraction(b) != null);
 
@@ -116,19 +133,32 @@ String dayWord(DateTime t, DateTime now) {
 const gridOnColor = Color(0xFF38BDF8); // sky-400
 const gridOffColor = Color(0xFF5B2A30);
 const noDataColor = Color(0xFF27272A); // zinc-800
+const generatorColor = Color(0xFFFACC15); // yellow-400: grid-on time marked as a genset run
+
+Color _mix(Color a, Color b, double t) {
+  final f = t.clamp(0.0, 1.0).toDouble();
+  int c(double x, double y) => (x + (y - x) * f).round();
+  return Color.fromARGB(255, c(a.r * 255, b.r * 255), c(a.g * 255, b.g * 255), c(a.b * 255, b.b * 255));
+}
 
 Color gridCellColor(HourBucket b) {
   final f = onFraction(b);
   if (f == null) return noDataColor;
-  int mix(int a, int b) => (a + (b - a) * f).round();
-  return Color.fromARGB(255, mix(0x5B, 0x38), mix(0x2A, 0xBD), mix(0x30, 0xF8));
+  // Pull the cell toward the generator colour by however much of the hour was a
+  // genset run, so marked time never reads as utility power.
+  final base = _mix(gridOffColor, gridOnColor, f);
+  final gen = generatorFraction(b) ?? 0.0;
+  return gen <= 0 ? base : _mix(base, generatorColor, gen);
 }
 
 String describeHour(HourBucket b) {
   final end = b.start.add(const Duration(hours: 1));
   final range = '${clock(b.start)}–${clock(end)}';
   if (onFraction(b) == null) return '$range · no data';
-  final on = (b.on / 60).round();
+  final on = (utilityOn(b) / 60).round();
+  final gen = (b.generator / 60).round();
   final off = (b.off / 60).round();
-  return '$range · $on min on${off > 0 ? ', $off min off' : ''}';
+  return '$range · $on min grid'
+      '${gen > 0 ? ', $gen min generator' : ''}'
+      '${off > 0 ? ', $off min off' : ''}';
 }

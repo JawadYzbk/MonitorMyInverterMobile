@@ -35,6 +35,39 @@ void main() {
     expect(onFraction(b), closeTo(59 / 120, 1e-9));
   });
 
+  group('generator time', () {
+    test('a marked segment counts toward the hour's generator seconds', () {
+      final segs = [
+        GridSegment(base, base.add(const Duration(minutes: 20)), GridState.on, sourceGenerator),
+        GridSegment(base.add(const Duration(minutes: 20)), base.add(const Duration(hours: 1)),
+            GridState.on, sourceUtility),
+      ];
+      final b = bucketHours(segs, base, 1);
+      expect(b[0].on, 60 * 60);
+      expect(b[0].generator, 20 * 60);
+      expect(utilityOn(b[0]), 40 * 60);
+      expect(generatorFraction(b[0]), closeTo(1 / 3, 1e-9));
+      expect(totalGeneratorHours(b), closeTo(1 / 3, 1e-9));
+    });
+
+    test('segments with no source read as plain utility power', () {
+      final segs = [seg(base, base.add(const Duration(hours: 1)), GridState.on)];
+      final b = bucketHours(segs, base, 1);
+      expect(b[0].generator, 0);
+      expect(generatorFraction(b[0]), 0);
+      expect(gridCellColor(b[0]).toARGB32(), gridOnColor.toARGB32());
+    });
+
+    test('a fully marked hour paints the generator colour', () {
+      final segs = [
+        GridSegment(base, base.add(const Duration(hours: 1)), GridState.on, sourceGenerator),
+      ];
+      final b = bucketHours(segs, base, 1);
+      expect(gridCellColor(b[0]).toARGB32(), generatorColor.toARGB32());
+      expect(describeHour(b[0]), contains('60 min generator'));
+    });
+  });
+
   test('countOutages counts on→off transitions after a time', () {
     final t = base;
     final segs = [

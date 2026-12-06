@@ -172,17 +172,66 @@ GridState gridStateFrom(dynamic v) => switch (v) {
       _ => GridState.unknown,
     };
 
+/// Grid-on time is real utility ("gov") power unless the user marked it otherwise.
+const sourceUtility = 'utility';
+const sourceGenerator = 'generator';
+
 class GridSegment {
   final DateTime start;
   final DateTime end;
   final GridState state;
 
-  GridSegment(this.start, this.end, this.state);
+  /// null on "off" segments, and on backends that predate source marking.
+  final String? source;
+
+  GridSegment(this.start, this.end, this.state, [this.source]);
 
   GridSegment.fromJson(Map<String, dynamic> j)
       : start = parseUtc(j['start'] as String),
         end = parseUtc(j['end'] as String),
-        state = gridStateFrom(j['state']);
+        state = gridStateFrom(j['state']),
+        source = j['source'] as String?;
+}
+
+/// One stretch of grid-on time, as the backend grouped it. Marking a whole run is
+/// the one-tap way to say "that was the generator".
+class GridRun {
+  final DateTime start;
+  final DateTime end;
+  final double onSeconds;
+  final double generatorSeconds;
+
+  /// "utility", "generator" or "mixed".
+  final String source;
+
+  /// The run happening right now: its end is "so far", not final.
+  final bool live;
+
+  GridRun.fromJson(Map<String, dynamic> j)
+      : start = parseUtc(j['start'] as String),
+        end = parseUtc(j['end'] as String),
+        onSeconds = _d(j['onSeconds'] ?? 0),
+        generatorSeconds = _d(j['generatorSeconds'] ?? 0),
+        source = (j['source'] ?? sourceUtility) as String,
+        live = j['live'] == true;
+
+  bool get isGenerator => source == sourceGenerator;
+}
+
+/// A range the user marked as fed by something other than the utility.
+class GridMark {
+  final int id;
+  final DateTime start;
+  final DateTime end;
+  final String source;
+  final String? note;
+
+  GridMark.fromJson(Map<String, dynamic> j)
+      : id = (j['id'] as num).toInt(),
+        start = parseUtc(j['start'] as String),
+        end = parseUtc(j['end'] as String),
+        source = (j['source'] ?? sourceUtility) as String,
+        note = j['note'] as String?;
 }
 
 class GridResponse {
@@ -193,6 +242,10 @@ class GridResponse {
   final DateTime? lastChange;
   final List<GridSegment> segments;
 
+  /// Empty on backends that predate run grouping and source marking.
+  final List<GridRun> runs;
+  final List<GridMark> sources;
+
   GridResponse.fromJson(Map<String, dynamic> j)
       : threshold = _d(j['threshold'] ?? 100),
         current = gridStateFrom(j['current']),
@@ -201,6 +254,12 @@ class GridResponse {
         lastChange = parseUtcOrNull(j['lastChange']),
         segments = (j['segments'] as List? ?? [])
             .map((e) => GridSegment.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        runs = (j['runs'] as List? ?? [])
+            .map((e) => GridRun.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        sources = (j['sources'] as List? ?? [])
+            .map((e) => GridMark.fromJson(Map<String, dynamic>.from(e)))
             .toList();
 }
 

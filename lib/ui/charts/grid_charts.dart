@@ -10,7 +10,12 @@ class GridLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Legend(items: [('Grid on', gridOnColor), ('Grid off', gridOffColor), ('No data', noDataColor)]);
+      const Legend(items: [
+        ('Grid on', gridOnColor),
+        ('Generator', generatorColor),
+        ('Grid off', gridOffColor),
+        ('No data', noDataColor),
+      ]);
 }
 
 /// Last 24 hours: one stacked bar per hour (minutes on / off / no data).
@@ -27,6 +32,7 @@ class GridDayChart extends StatelessWidget {
     for (var i = 0; i < buckets.length; i++) {
       final b = buckets[i];
       final on = (b.on / 60).roundToDouble();
+      final gen = (b.generator / 60).roundToDouble().clamp(0.0, on).toDouble();
       final off = (b.off / 60).roundToDouble();
       final isCurrent = i == buckets.length - 1;
       final elapsed =
@@ -40,7 +46,9 @@ class GridDayChart extends StatelessWidget {
           color: Colors.transparent,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
           rodStackItems: [
-            BarChartRodStackItem(0, on, gridOnColor),
+            // Utility power first, then the part of the hour marked as a genset run.
+            BarChartRodStackItem(0, on - gen, gridOnColor),
+            BarChartRodStackItem(on - gen, on, generatorColor),
             BarChartRodStackItem(on, on + off, gridOffColor),
             BarChartRodStackItem(on + off, total, noDataColor),
           ],
